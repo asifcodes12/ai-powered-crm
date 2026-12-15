@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-canvas text-stone-900 antialiased;
+  background-image:
+    radial-gradient(circle at top left, rgba(249, 115, 22, 0.08), transparent 34rem),
+    radial-gradient(circle at top right, rgba(251, 146, 60, 0.06), transparent 30rem);
+}
+
+::selection {
+  background: #fed7aa;
+  color: #431407;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+/* Keep wide Kanban boards usable without a heavy scrollbar. */
+.crm-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #d6d3d1 transparent;
+}
+.crm-scroll::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.crm-scroll::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 999px;
+}

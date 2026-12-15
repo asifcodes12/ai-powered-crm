@@ -1,0 +1,255 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SALES_REPRESENTATIVE
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CONVERTED
+  LOST
+}
+
+enum LeadSource {
+  WEBSITE
+  REFERRAL
+  SOCIAL_MEDIA
+  OTHER
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum DealStage {
+  NEW_OPPORTUNITY
+  IN_DISCUSSION
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum TaskStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum ActivityType {
+  NOTE
+  CALL
+  EMAIL
+  MEETING
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(SALES_REPRESENTATIVE)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignedLeads     Lead[]              @relation("LeadAssignee")
+  assignedDeals     Deal[]              @relation("DealAssignee")
+  assignedTasks     Task[]              @relation("TaskAssignee")
+  createdCompanies  Company[]           @relation("CompanyCreator")
+  createdContacts   Contact[]           @relation("ContactCreator")
+  activities        Activity[]          @relation("ActivityCreator")
+  stageChanges      DealStageHistory[]  @relation("StageChangedBy")
+
+  @@index([role, isActive])
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  industry    String?
+  website     String?
+  email       String?
+  phone       String?
+  address     String?
+  notes       String?
+  createdById String?
+  createdBy   User?    @relation("CompanyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contacts Contact[]
+  leads    Lead[]
+  deals    Deal[]
+
+  @@index([name])
+  @@index([createdById])
+}
+
+model Contact {
+  id          String   @id @default(cuid())
+  name        String
+  email       String?
+  phone       String?
+  jobTitle    String?
+  notes       String?
+  companyId   String?
+  company     Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?    @relation("ContactCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leads      Lead[]
+  deals      Deal[]
+  tasks      Task[]
+  activities Activity[]
+
+  @@index([name])
+  @@index([email])
+  @@index([companyId])
+  @@index([createdById])
+}
+
+model Lead {
+  id           String     @id @default(cuid())
+  name         String
+  email        String
+  phone        String?
+  companyId    String?
+  company      Company?   @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyName  String?
+  contactId    String?
+  contact      Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  source       LeadSource @default(OTHER)
+  status       LeadStatus @default(NEW)
+  priority     Priority   @default(MEDIUM)
+  assignedToId String?
+  assignedTo   User?      @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  notes        String?
+  archived     Boolean    @default(false)
+  archivedAt   DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  deals      Deal[]
+  tasks      Task[]
+  activities Activity[]
+
+  @@index([email])
+  @@index([name])
+  @@index([status, archived])
+  @@index([source])
+  @@index([assignedToId, status])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([createdAt])
+}
+
+model Deal {
+  id                String    @id @default(cuid())
+  title             String
+  value             Decimal   @default(0) @db.Decimal(14, 2)
+  expectedCloseDate DateTime?
+  stage             DealStage @default(NEW_OPPORTUNITY)
+  assignedToId      String?
+  assignedTo        User?     @relation("DealAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  leadId            String?
+  lead              Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  companyId         String?
+  company           Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId         String?
+  contact           Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  notes             String?
+  archived          Boolean   @default(false)
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  stageHistory DealStageHistory[]
+  tasks        Task[]
+  activities   Activity[]
+
+  @@index([stage, archived])
+  @@index([assignedToId, stage])
+  @@index([leadId])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([expectedCloseDate])
+}
+
+model DealStageHistory {
+  id          String     @id @default(cuid())
+  dealId      String
+  deal        Deal       @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  fromStage   DealStage?
+  toStage     DealStage
+  changedById String?
+  changedBy   User?      @relation("StageChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+
+  @@index([dealId, createdAt])
+}
+
+model Task {
+  id            String     @id @default(cuid())
+  title         String
+  description   String?
+  dueDate       DateTime?
+  status        TaskStatus @default(PENDING)
+  priority      Priority   @default(MEDIUM)
+  assignedToId  String?
+  assignedTo    User?      @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  leadId        String?
+  lead          Lead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  contactId     String?
+  contact       Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  dealId        String?
+  deal          Deal?      @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  // Unique key set only by automations; guarantees an automation creates at most one task.
+  automationKey String?    @unique
+  completedAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([assignedToId, status])
+  @@index([status, dueDate])
+  @@index([leadId])
+  @@index([contactId])
+  @@index([dealId])
+}
+
+model Activity {
+  id          String       @id @default(cuid())
+  type        ActivityType @default(NOTE)
+  title       String?
+  description String
+  leadId      String?
+  lead        Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  dealId      String?
+  deal        Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  contactId   String?
+  contact     Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?        @relation("ActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  occurredAt  DateTime     @default(now())
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([leadId, occurredAt])
+  @@index([dealId, occurredAt])
+  @@index([contactId, occurredAt])
+  @@index([createdById])
+}
